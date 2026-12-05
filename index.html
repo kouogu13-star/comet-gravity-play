@@ -2625,7 +2625,7 @@
                     if (saveCustomStages(map)) { toast('保存した: ' + (n.stage.name || 'NO NAME')); unlock('creator'); refreshEditor(); }
                     else toast('保存できなかった（ブラウザの保存領域が使えない）');
                 } }),
-                el('button', { class: 'cg-btn', text: 'JSON書き出し', onclick: () => exportStageJSON() }),
+                el('button', { class: 'cg-btn', id: 'export-json-button', text: 'JSON書き出し', onclick: () => exportStageJSON() }),
                 el('button', { class: 'cg-btn', text: 'JSON読み込み', onclick: () => importStageJSON() })
             ]));
             p.appendChild(el('div', { class: 'cg-row' }, [loadSel,
@@ -3627,7 +3627,7 @@
             refreshEditorBase.apply(this, arguments);
             const p = document.getElementById('editor-panel');
             if (!p || p.querySelector('#share-link-button')) return;
-            const exp = Array.from(p.querySelectorAll('button')).find(b => b.textContent === 'JSON書き出し');
+            const exp = p.querySelector('#export-json-button');
             if (exp) exp.parentElement.insertBefore(el('button', { class: 'cg-btn', id: 'share-link-button', text: '共有リンク', onclick: () => shareStageLink(editor.stage) }), exp);
         };
 
