@@ -3814,6 +3814,12 @@
         // --- つないだ塊を流さない ---
         // 1個のブロックは少し滑る程度に、2個以上の塊はすぐ止まるように空気抵抗を付け、速さにも上限を付ける。
         // 磁石と錠前の塊は磁力で運ぶのが遊びなので、上限の対象にしない
+        // つながっている仲間どうしは、ぶつかり判定をしない。塊を別のブロックに重ねてつなぐと、重なった分を押し合って
+        // 震え続け、中央で手を離しても「止まった」と判定されず、クリアにならないまま時間切れになることがあった
+        const needsCollision = world.broadphase.needBroadphaseCollision;
+        world.broadphase.needBroadphaseCollision = function (a, b) {
+            return !(a.clusterId && a.clusterId === b.clusterId) && needsCollision.call(this, a, b);
+        };
         const FREE_DAMPING = 0.3, GROUP_DAMPING = 0.8, GROUP_SPEED_CAP = 1.5;
         // 奥行き（z）のずれも毎回戻す。ぶつかった拍子に奥へずれると、見た目は隣なのに距離が足りず、いくら近づけてもつながらなかった
         physicsHooks.push(() => {
@@ -3824,15 +3830,23 @@
             if (!gameStarted || docked || bonusActive) return;
             const fields = obstacles.filter(o => o.data.type === 'gravfield');
             const seen = new Set();
+            let clusterId = 0;
             blocks.forEach(b => {
                 if (seen.has(b)) return;
                 const group = getConnectedGroup(b);
-                group.forEach(x => seen.add(x));
+                clusterId++;
+                group.forEach(x => { seen.add(x); x.body.clusterId = clusterId; });
                 if (group.some(x => x.nograb)) return;
                 // 重力フィールドの中では流されるのが遊びなので、塊を止める力も速さの上限も掛けない
                 if (fields.some(f => group.some(x => Math.hypot(x.body.position.x - f.mesh.position.x, x.body.position.y - f.mesh.position.y) <= f.data.range))) {
                     group.forEach(x => { x.body.linearDamping = FREE_DAMPING; x.body.angularDamping = GROUP_DAMPING; });
                     return;
+                }
+                // 塊は1つの物体として、全員が同じ速さで動く（つなぎ目で折れたり、中で揺れたりしない）
+                if (group.length > 1 && group.every(x => x.body.mass > 0)) {
+                    let m = 0, vx = 0, vy = 0;
+                    group.forEach(x => { const k = x.body.mass; m += k; vx += x.body.velocity.x * k; vy += x.body.velocity.y * k; });
+                    group.forEach(x => { x.body.velocity.set(vx / m, vy / m, 0); x.body.angularVelocity.set(0, 0, 0); });
                 }
                 const d = group.length > 1 ? GROUP_DAMPING : FREE_DAMPING;
                 const cap = group.length > 1 && !group.some(x => x.magnet);
