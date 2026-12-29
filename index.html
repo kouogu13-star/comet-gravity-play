@@ -206,6 +206,7 @@
             #title-button { right: 70px !important; }
             #sound-button { right: 132px !important; }
             #ghost-button, #editor-return-button { right: 222px !important; }
+            #pause-button { top: 8px !important; right: 8px !important; width: 54px !important; font-size: 11px !important; padding: 6px 8px !important; letter-spacing: 1px !important; }
             #stage-number { top: 46px !important; font-size: 12px !important; }
             #score-display { top: 64px !important; font-size: 12px !important; }
             #connection-status { top: 84px !important; font-size: 12px !important; }
@@ -214,9 +215,19 @@
             #bonus-hud { top: 46px !important; }
             #dock-message { font-size: 28px !important; }
             #bonus-flash { font-size: 30px !important; letter-spacing: 3px !important; }
-            /* CPUバーは右端に小さく半透明で置く（幅の狭い iPhone SE などでブロックに重なって見えにくかった） */
-            #cpu-ghost { right: 4px !important; transform: translateY(-50%) scale(0.7) !important; transform-origin: right center; opacity: 0.75; }
+            /* CPUバーは左上の表示の下に、横向きで置く（右端に縦で置くとブロックに重なっていた） */
+            #cpu-ghost { top: 104px !important; left: 20px !important; right: auto !important; transform: none !important; width: 200px; text-align: left !important; }
+            #cpu-ghost > div:nth-child(2) { margin-bottom: 3px !important; font-size: 11px !important; }
+            #cpu-ghost > div:nth-child(2) br { display: none; }
+            #cpu-ghost > div:nth-child(3) { width: 100% !important; height: 6px !important; margin: 0 !important; }
+            #cpu-ghost > div:nth-child(4) { display: none; }
+            #cpu-clear-flash { position: absolute; right: 0; top: 0; }
+            #cpu-progress-bar { height: 100% !important; width: var(--p, 0%) !important; }
+            #cpu-vs-result { font-size: 14px !important; }
         }
+        /* RESET（ページごと読み直し）は TITLE と役割が重なり、誤って押すと途中経過が消えるので、普段は出さない */
+        #reset-button { display: none !important; }
+        body.ending #reset-button { display: block !important; }
     </style>
 </head>
 
@@ -238,8 +249,7 @@
             style="font-size: 24px; padding: 20px 60px; background: transparent; color: #00ffaa; border: 2px solid #00ffaa; cursor: pointer; font-family: monospace; letter-spacing: 4px; transition: all 0.3s;"
             onmouseover="this.style.background='#00ffaa'; this.style.color='#000';"
             onmouseout="this.style.background='transparent'; this.style.color='#00ffaa';">START</button>
-        <p id="title-footer" style="position: absolute; bottom: 40px; color: #666; font-size: 14px;">LEFT CLICK: Drag & Dock • RIGHT CLICK:
-            Rotate • WHEEL: Zoom</p>
+        <p id="title-footer" style="position: absolute; bottom: 40px; color: #666; font-size: 14px;">LEFT DRAG: Move &amp; Dock • RIGHT DRAG: Rotate cluster • WHEEL: Zoom</p>
     </div>
     <div id="mode-screen"
         style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.9); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 200; font-family: monospace;">
@@ -248,15 +258,15 @@
             <button id="mode-idle-button"
                 style="font-size: 22px; padding: 18px 60px; margin-bottom: 24px; background: transparent; color: #00ffaa; border: 2px solid #00ffaa; cursor: pointer; font-family: monospace; letter-spacing: 3px; transition: all 0.3s; min-width: 340px;"
                 onmouseover="this.style.background='#00ffaa'; this.style.color='#000';"
-                onmouseout="this.style.background='transparent'; this.style.color='#00ffaa';">チュートリアルモード</button>
-            <p class="menu-desc">まずはお試しで遊びたい人へ。<br>時間制限もペナルティもなし。惑星も飾りだけ。好きなだけ触って操作に慣れられる。</p>
+                onmouseout="this.style.background='transparent'; this.style.color='#00ffaa';">フリープレイ</button>
+            <p class="menu-desc">はじめての人はここから。最初のステージで操作を順番に案内する。<br>時間制限もペナルティもなし。惑星も飾りだけ。</p>
         </div>
         <div class="menu-item">
             <button id="mode-timeattack-button"
                 style="font-size: 22px; padding: 18px 60px; background: transparent; color: #ffaa00; border: 2px solid #ffaa00; cursor: pointer; font-family: monospace; letter-spacing: 3px; transition: all 0.3s; min-width: 340px;"
                 onmouseover="this.style.background='#ffaa00'; this.style.color='#000';"
                 onmouseout="this.style.background='transparent'; this.style.color='#ffaa00';">タイムアタックモード</button>
-            <p class="menu-desc">ガチでやりたい人へ。<br>1ステージ60秒＋障害物あり。CPUゴーストとスコアで勝負する。</p>
+            <p class="menu-desc">ガチでやりたい人へ。<br>1ステージ60秒＋障害物あり。CPUと競って、金メダルのタイムを狙う。</p>
         </div>
         <div class="menu-item">
             <button id="mode-editor-button" class="sub-menu-button">ステージエディター</button>
@@ -279,28 +289,28 @@
                 style="font-size: 20px; padding: 14px 50px; margin-bottom: 16px; background: transparent; color: #00ffaa; border: 2px solid #00ffaa; cursor: pointer; font-family: monospace; letter-spacing: 3px; transition: all 0.3s; min-width: 300px;"
                 onmouseover="this.style.background='#00ffaa'; this.style.color='#000';"
                 onmouseout="this.style.background='transparent'; this.style.color='#00ffaa';">弱い</button>
-            <p class="menu-desc">はじめての人はここから。惑星に触れても1.5秒は耐えられる。CPUは55秒でクリア。</p>
+            <p class="menu-desc">はじめての人はここから。惑星に触れても1.5秒は耐えられる。CPUはゆっくり（ステージ1で約25秒）。</p>
         </div>
         <div class="menu-item">
             <button data-difficulty="normal" class="difficulty-button"
                 style="font-size: 20px; padding: 14px 50px; margin-bottom: 16px; background: transparent; color: #88ff00; border: 2px solid #88ff00; cursor: pointer; font-family: monospace; letter-spacing: 3px; transition: all 0.3s; min-width: 300px;"
                 onmouseover="this.style.background='#88ff00'; this.style.color='#000';"
                 onmouseout="this.style.background='transparent'; this.style.color='#88ff00';">普通</button>
-            <p class="menu-desc">標準。触れてから1.0秒で墜落。CPUは45秒でクリア。</p>
+            <p class="menu-desc">標準。触れてから1.0秒で墜落。CPUは標準の速さ（ステージ1で約20秒）。</p>
         </div>
         <div class="menu-item">
             <button data-difficulty="hard" class="difficulty-button"
                 style="font-size: 20px; padding: 14px 50px; margin-bottom: 16px; background: transparent; color: #ffaa00; border: 2px solid #ffaa00; cursor: pointer; font-family: monospace; letter-spacing: 3px; transition: all 0.3s; min-width: 300px;"
                 onmouseover="this.style.background='#ffaa00'; this.style.color='#000';"
                 onmouseout="this.style.background='transparent'; this.style.color='#ffaa00';">強い</button>
-            <p class="menu-desc">慣れてきた人向け。触れてから0.8秒で墜落。CPUは35秒でクリア。</p>
+            <p class="menu-desc">慣れてきた人向け。触れてから0.8秒で墜落。CPUは速め（ステージ1で約15秒）。</p>
         </div>
         <div class="menu-item">
             <button data-difficulty="veryhard" class="difficulty-button"
                 style="font-size: 20px; padding: 14px 50px; margin-bottom: 16px; background: transparent; color: #ff5500; border: 2px solid #ff5500; cursor: pointer; font-family: monospace; letter-spacing: 3px; transition: all 0.3s; min-width: 300px;"
                 onmouseover="this.style.background='#ff5500'; this.style.color='#000';"
                 onmouseout="this.style.background='transparent'; this.style.color='#ff5500';">超強い</button>
-            <p class="menu-desc">触れてから0.6秒で墜落。CPUは25秒でクリア。<br>
+            <p class="menu-desc">触れてから0.6秒で墜落。CPUはかなり速い（ステージ1で約12秒）。<br>
                 <span class="menu-warn">※ 1回でも墜落すると、ステージ1からやり直し。スコアも0に戻ります。</span>
             </p>
         </div>
@@ -309,7 +319,7 @@
                 style="font-size: 20px; padding: 14px 50px; background: transparent; color: #ff0044; border: 2px solid #ff0044; cursor: pointer; font-family: monospace; letter-spacing: 3px; transition: all 0.3s; min-width: 300px;"
                 onmouseover="this.style.background='#ff0044'; this.style.color='#000';"
                 onmouseout="this.style.background='transparent'; this.style.color='#ff0044';">マスター</button>
-            <p class="menu-desc">最高難度。触れてから0.4秒で墜落。CPUは15秒でクリア。<br>
+            <p class="menu-desc">最高難度。触れてから0.4秒で墜落。CPUは最速（ステージ1で約9秒）。<br>
                 <span class="menu-warn">※ 1回でも墜落すると、ステージ1からやり直し。スコアも0に戻ります。</span>
             </p>
         </div>
@@ -323,11 +333,10 @@
                 <div class="control-key"><span class="only-mouse">左クリック＋ドラッグ</span><span class="only-touch">指でドラッグ</span></div>
                 <div class="control-text">ブロックをつかんで動かす<small>近づけると自動でくっつく。くっついた塊はまとめて動かせる</small></div>
             </div>
-            <!-- 回転はマウスの右ボタンだけの操作なので、タッチの画面では出さない。
-                 くっつくかどうかは中心どうしの距離だけで決まるので、向きは見た目だけ（以前の説明「くっつける面を合わせる」は誤り） -->
+            <!-- 回転はマウスの右ボタンだけの操作なので、タッチの画面では出さない -->
             <div class="control-row only-mouse">
                 <div class="control-key">右クリック＋ドラッグ</div>
-                <div class="control-text">ブロックを回転させる<small>見た目の向きが変わるだけ（くっつき方には関係しない）</small></div>
+                <div class="control-text">つないだ塊を回す<small>つかんだブロックを中心に左右へ回る。惑星のすき間を通すときに使う</small></div>
             </div>
             <div class="control-row">
                 <div class="control-key"><span class="only-mouse">マウスホイール</span><span class="only-touch">2本の指でつまむ</span></div>
@@ -335,7 +344,7 @@
             </div>
         </div>
         <p class="goal-note">
-            <b>クリア条件</b>　全部のブロックをひとつにつなげて、中央で光っている<b>アンカー</b>まで運ぶ。<br>
+            <b>クリア条件</b>　全部のブロックをひとつにつなげて、中央で光っている<b>アンカー</b>で手を離す。<br>
             <b>気をつけること</b>　オレンジや赤の惑星に触れ続けると墜落する。触れてもすぐ離れれば助かる。
         </p>
         <button id="controls-start-button"
@@ -359,7 +368,7 @@
         <div style="color: #ff00ff; font-size: 12px; margin-top: 6px;">SCORE<br><span id="cpu-score-value">0</span></div>
     </div>
     <div id="cpu-vs-result"
-        style="position: fixed; top: 62%; left: 50%; transform: translate(-50%, 0); font-family: monospace; font-size: 18px; letter-spacing: 2px; opacity: 0; transition: opacity 0.4s; pointer-events: none; z-index: 101; white-space: nowrap; text-shadow: 0 0 10px currentColor;">
+        style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -110px); text-align: center; line-height: 1.7; font-family: monospace; font-size: 18px; letter-spacing: 2px; opacity: 0; transition: opacity 0.4s; pointer-events: none; z-index: 101; white-space: nowrap; text-shadow: 0 0 10px currentColor;">
     </div>
     <button id="reset-button"
         style="position: fixed; top: 20px; right: 20px; font-size: 16px; padding: 12px 30px; background: transparent; color: #00ffaa; border: 2px solid #00ffaa; cursor: pointer; font-family: monospace; letter-spacing: 2px; transition: all 0.3s; z-index: 50; display: none;"
@@ -501,7 +510,8 @@
         // 盤面の端。ここより外に出たブロックは内側へ押し戻す（見えない壁）。
         // 以前は投げたり磁石で押されたりしたブロックが画面外へ飛び、二度と戻らずクリア不能になることがあった。
         // 本編のブロックは最大でも x=±11・y=±10.5 に置かれているので、遊び方は変わらない
-        const BOARD_HALF_W = 12.5, BOARD_HALF_H = 11.2;
+        // 縦長の画面では、今のステージの広さに合わせて狭める（updateView）。画面の外に壁があるとブロックを見失うため
+        let BOARD_HALF_W = 12.5, BOARD_HALF_H = 11.2;
         function keepInsideBoard() {
             blocks.forEach(b => {
                 if (b.body.mass === 0) return; // 手で持っているブロックは対象外
@@ -515,8 +525,39 @@
         }
         function fitCameraDistance() {
             const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+            if (stageView) return Math.max(stageView.up / t, stageView.side / (t * camera.aspect));
             return Math.max(BASE_CAMERA_Z, VIEW_HALF_H / t, VIEW_HALF_W / (t * camera.aspect));
         }
+        // 縦長の画面（スマホ）で本編ステージを大きく見せる。
+        // 全ステージ共通の広さではなく「今のステージが使う広さ」にカメラを寄せ、横に長いステージは90度倒して見せる。
+        // 倒すのはカメラだけで、ブロックの座標は変えない（記録・リプレイ・当たり判定はPCと同じまま）
+        let stageView = null;       // { side, up, rotated } 画面の横・縦に必要な広さの半分
+        let viewStageData = null;
+        let lastFitDistance = null; // 直前に合わせた距離。ここからの倍率を「プレイヤーの拡大縮小」とみなして引き継ぐ
+        function updateView() {
+            const zoom = lastFitDistance ? camera.position.z / lastFitDistance : 1;
+            const sd = viewStageData;
+            stageView = null;
+            BOARD_HALF_W = VIEW_HALF_W; BOARD_HALF_H = VIEW_HALF_H;
+            if (sd && camera.aspect < 1) {
+                let w = 0, h = 0;
+                const add = (x, y, m) => { w = Math.max(w, Math.abs(x) + m); h = Math.max(h, Math.abs(y) + m); };
+                sd.blocks.forEach(b => add(b.pos[0], b.pos[1], 1.3));
+                (sd.obstacles || []).forEach(o => {
+                    if (o.type === 'mercury') { const m = o.orbitRadius + o.radius + 0.4; add(o.center[0], o.center[1], m); }
+                    else add(o.pos[0], o.pos[1], o.radius + 0.4);
+                });
+                w = Math.min(w, VIEW_HALF_W); h = Math.min(h, VIEW_HALF_H);
+                const rotated = w > h;
+                stageView = { side: rotated ? h : w, up: rotated ? w : h, rotated };
+                BOARD_HALF_W = w - 0.6; BOARD_HALF_H = h - 0.6;
+            }
+            camera.up.set(stageView && stageView.rotated ? 1 : 0, stageView && stageView.rotated ? 0 : 1, 0);
+            lastFitDistance = fitCameraDistance();
+            camera.position.set(0, 0, lastFitDistance * zoom);
+            camera.lookAt(0, 0, 0);
+        }
+        function setStageView(stageData) { viewStageData = stageData; updateView(); }
         camera.position.z = fitCameraDistance();
         const renderer = new THREE.WebGLRenderer();
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -700,6 +741,8 @@
             line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
             scene.add(line);
             connectionLines.push({ line, blockA, blockB });
+            // つないだ瞬間に塊の勢いを消す。めり込んだ分の反発で塊が弾かれ、流れていくのを追いかける羽目になっていた
+            if (!bonusActive) getConnectedGroup(blockA).forEach(b => { b.body.velocity.set(0, 0, 0); b.body.angularVelocity.set(0, 0, 0); });
             playConnectionSound();
         }
         function checkCollisions() {
@@ -790,7 +833,7 @@
                     anyDanger = true;
                     if ((Date.now() - b.dangerStart) / 1000 > grace) {
                         document.getElementById('danger-warning').style.opacity = '0';
-                        onDeath();
+                        onDeath(b);
                         return;
                     }
                 } else {
@@ -857,10 +900,14 @@
                 if (getConnectedGroup(block).includes(other)) return;
                 const dist = block.body.position.distanceTo(other.body.position);
                 if (dist < 1.5) {
-                    const dir = new THREE.Vector3().subVectors(other.mesh.position, block.mesh.position).normalize();
-                    const targetPos = other.body.position.vadd(new CANNON.Vec3(dir.x, dir.y, dir.z));
-                    block.body.position.copy(targetPos);
-                    block.mesh.position.copy(block.body.position);
+                    // 隣へぴったり寄せるのは1個のときだけ。塊の一部だけを動かすと元の連結が引き伸ばされ、
+                    // 離した瞬間に縮もうとして塊が揺れ続けていた（塊は今の間隔のままつなぐ）
+                    if (block.links.size === 0) {
+                        const dir = new THREE.Vector3().subVectors(other.mesh.position, block.mesh.position).normalize();
+                        const targetPos = other.body.position.vadd(new CANNON.Vec3(dir.x, dir.y, dir.z));
+                        block.body.position.copy(targetPos);
+                        block.mesh.position.copy(block.body.position);
+                    }
                     createConnection(block, other);
                 }
             });
@@ -943,13 +990,28 @@
                     });
                 }
                 attemptDock(dragging);
-                mouseHistory.push({ x: e.clientX, y: e.clientY, t: Date.now() });
-                if (mouseHistory.length > 5) mouseHistory.shift();
+                // 指の操作は pointermove と touchmove の両方が届く。同じ位置を二重に覚えると、動きの遅い端末では
+                // 「同じ位置の2件」だけが残って投げる勢いが0になるので、位置が変わったときだけ、件数ではなく時間で覚える
+                const lastP = mouseHistory[mouseHistory.length - 1], moveT = Date.now();
+                if (!lastP || lastP.x !== e.clientX || lastP.y !== e.clientY) mouseHistory.push({ x: e.clientX, y: e.clientY, t: moveT });
+                while (mouseHistory.length > 2 && moveT - mouseHistory[0].t > 200) mouseHistory.shift();
             } else if (rotating) {
-                rotating.mesh.rotation.x += dy * 0.01;
-                rotating.mesh.rotation.y += dx * 0.01;
-                rotating.body.quaternion.copy(rotating.mesh.quaternion);
+                rotateGroup(rotating, -dx * 0.01);
             }
+        }
+        // つないだ塊を、つかんだブロックを中心に盤面の上で回す（惑星のすき間を通すため）。1個だけなら自分が回る
+        const Z_AXIS = new CANNON.Vec3(0, 0, 1);
+        function rotateGroup(pivot, angle) {
+            const c = Math.cos(angle), sn = Math.sin(angle), o = pivot.body.position;
+            const q = new CANNON.Quaternion(); q.setFromAxisAngle(Z_AXIS, angle);
+            const ox = o.x, oy = o.y;
+            getConnectedGroup(pivot).forEach(b => {
+                const p = b.body.position, dx = p.x - ox, dy = p.y - oy;
+                p.x = ox + dx * c - dy * sn; p.y = oy + dx * sn + dy * c;
+                q.mult(b.body.quaternion, b.body.quaternion);
+                b.body.velocity.set(0, 0, 0); b.body.angularVelocity.set(0, 0, 0);
+                b.prevPos.copy(p); b.prevQuat.copy(b.body.quaternion);
+            });
         }
         function onMouseUp(e) {
             if (dragging) {
@@ -965,8 +1027,11 @@
                 // 以前は最後の5回の移動を時刻に関係なく使っていたため、速く動かしたあと止めてから離すと、
                 // 止める前の勢いで飛んでいった（重いブロックは追いつくのを待ってから離すので毎回これを踏み、塊が画面外へ飛んだ）
                 const nowT = Date.now();
-                mouseHistory = mouseHistory.filter(p => nowT - p.t <= 100);
-                if (mouseHistory.length >= 2) {
+                const firstRecent = mouseHistory.findIndex(p => nowT - p.t <= 100);
+                // 直前0.1秒の動き＋その1つ前の位置を使う（1つ前がないと、記録が1件しか無い遅い端末で勢いを測れない）
+                mouseHistory = firstRecent < 0 ? [] : mouseHistory.slice(Math.max(0, firstRecent - 1)).filter(p => nowT - p.t <= 200);
+                // 投げられるのは1個のときだけ。つないだ塊は離した場所にそのまま止まる（流れると追いかける手間になる）
+                if (mouseHistory.length >= 2 && getConnectedGroup(dragging).length === 1) {
                     const first = mouseHistory[0];
                     const last = mouseHistory[mouseHistory.length - 1];
                     const dt = (last.t - first.t) / 1000;
@@ -975,7 +1040,10 @@
                         const dy = (last.y - first.y) / window.innerHeight;
                         // 投げたときの勢いは重さで割る（重いブロックは飛びにくい）
                         const w = dragging.baseMass || 1;
-                        dragging.body.velocity.set(dx * 10 / w, -dy * 10 / w, 0);
+                        const vx = dx * 10 / w, vy = -dy * 10 / w;
+                        // 盤面を倒して見せているときは、画面の右＝盤面の下、画面の上＝盤面の右
+                        if (stageView && stageView.rotated) dragging.body.velocity.set(vy, -vx, 0);
+                        else dragging.body.velocity.set(vx, vy, 0);
                         dragging.body.angularVelocity.set(dy * 2, dx * 2, 0);
                     }
                 }
@@ -997,10 +1065,11 @@
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
-            camera.position.z = fitCameraDistance(); // 画面の向きを変えたときも盤面が収まるように
+            updateView(); // 画面の向きを変えたときも盤面が収まるように
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
         let docked = false;
+        const DOCK_RADIUS = 2.5;
         function checkDocking() {
             if (docked || !gameStarted || bonusActive) return;
             const elapsed = (Date.now() - stageStartTime) / 1000;
@@ -1025,18 +1094,19 @@
 
             // 修正：単なる「辺の数が十分か」ではなく、実際に全ブロックが1つの集団に繋がっているかを BFS で検証（余剰エッジによる水増しを防ぐ）
             const allConnected = blocks.length > 0 && getConnectedGroup(blocks[0]).length === blocks.length;
-            if (distToAnchor < 2.5 && totalSpeed < 0.5 && allConnected) {
+            // 持ったまま中央を通り過ぎただけでクリアにならないよう、手を離したときに成立させる
+            if (distToAnchor < DOCK_RADIUS && totalSpeed < 0.5 && allConnected && !dragging && !rotating) {
                 docked = true;
                 onDock();
             }
         }
         const PARTICLE_GEO = new THREE.SphereGeometry(0.1, 4, 4); // 全パーティクルで共有（以前は1個ずつ作って解放していなかった）
-        function createParticles(centerPos) {
+        function createParticles(centerPos, color) {
             const particleCount = 50;
             const particles = [];
             for (let i = 0; i < particleCount; i++) {
                 // マテリアルは1個ずつ透明度が変わるので個別。消えるときに解放する
-                const mat = new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0x00ffaa : 0x00ff00, transparent: true, opacity: 1 });
+                const mat = new THREE.MeshBasicMaterial({ color: color !== undefined ? color : Math.random() > 0.5 ? 0x00ffaa : 0x00ff00, transparent: true, opacity: 1 });
                 const particle = new THREE.Mesh(PARTICLE_GEO, mat);
                 particle.position.copy(centerPos);
                 particle.velocity = new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
@@ -1184,16 +1254,28 @@
         let gameStarted = false;
         const STAGE_TIME_LIMIT = 60;
         // 難易度別パラメータ（バランス調整はここだけ変えればよい）
-        // cpuClearTime: CPUゴーストが1ステージをクリアする目標秒数（仮数値・後日調整）
+        // cpuFactor: CPUの速さ。ステージごとの標準タイム（stagePar）に掛ける。以前は全ステージ共通の秒数で、狭い面も広い面も同じだった
         // graceSec: 障害物接触から即死までの警告猶予秒
         // deathReset: 'stage' = ステージ単位リトライ / 'all' = 全消し（最初から）
         const DIFFICULTY_SETTINGS = {
-            easy: { label: '弱い', cpuClearTime: 55, graceSec: 1.5, deathReset: 'stage' },
-            normal: { label: '普通', cpuClearTime: 45, graceSec: 1.0, deathReset: 'stage' },
-            hard: { label: '強い', cpuClearTime: 35, graceSec: 0.8, deathReset: 'stage' },
-            veryhard: { label: '超強い', cpuClearTime: 25, graceSec: 0.6, deathReset: 'all' },
-            master: { label: 'マスター', cpuClearTime: 15, graceSec: 0.4, deathReset: 'all' }
+            easy: { label: '弱い', cpuFactor: 1.1, graceSec: 1.5, deathReset: 'stage' },
+            normal: { label: '普通', cpuFactor: 0.85, graceSec: 1.0, deathReset: 'stage' },
+            hard: { label: '強い', cpuFactor: 0.65, graceSec: 0.8, deathReset: 'stage' },
+            veryhard: { label: '超強い', cpuFactor: 0.5, graceSec: 0.6, deathReset: 'all' },
+            master: { label: 'マスター', cpuFactor: 0.4, graceSec: 0.4, deathReset: 'all' }
         };
+        // ステージの標準タイム（秒）。ブロックの数と障害物の種類から決める。CPU・メダル・スコアはすべてこれが基準
+        const PAR_OBSTACLE_SEC = { mars: 3, mercury: 4, jupiter: 5 };
+        function stagePar(sd) {
+            return Math.min(60, 8 + 3 * sd.blocks.length + (sd.obstacles || []).reduce((t, o) => t + (PAR_OBSTACLE_SEC[o.type] || 0), 0));
+        }
+        function cpuTimeFor(sd, difficulty) { return Math.min(58, stagePar(sd) * DIFFICULTY_SETTINGS[difficulty].cpuFactor); }
+        // クリアで500点、速さで最大2500点。以前は1000点＋残り秒×10点で、速さの差がほとんど点に出なかった
+        function calcStageScore(sec, par) { return 500 + Math.round(2500 * Math.max(0, 1 - sec / (par * 1.5))); }
+        const DEATH_PENALTY = 300, BONUS_POINT_PER_BLOCK = 50;
+        const MEDALS = [{ id: 'gold', label: 'GOLD', color: '#ffd84a', k: 0.5 }, { id: 'silver', label: 'SILVER', color: '#d5dde5', k: 0.75 }, { id: 'bronze', label: 'BRONZE', color: '#e09a5a', k: 1.1 }];
+        function medalFor(sec, par) { return MEDALS.find(m => sec <= par * m.k) || null; }
+        let currentStageData = null;
         // ステージデータの検証。「プレイヤーが何もしていないのに死ぬ」配置を、ステージ追加時に自動で見つけるためのもの。
         // 過去に3種類の事故を起こしているので、そのそれぞれをルール化してある：
         //   1. 水星の通り道：ブロックの原点半径が軌道半径に近すぎると、周回してきた水星がスポーン位置を轢く
@@ -1318,6 +1400,7 @@
         // 非表示だった時間をstageStartTime・dangerStartに加算して「経過時間」から除外する
         let hiddenAt = null;
         document.addEventListener('visibilitychange', () => {
+            if (paused) return; // 一時停止中はもう時計が止まっている（二重に補正しない）
             if (document.hidden) {
                 hiddenAt = Date.now();
                 // setIntervalは非表示タブでも動き続けるため、タイマーだけ止まってブロックが増え続けるのを防ぐ
@@ -1325,13 +1408,30 @@
             } else if (hiddenAt !== null) {
                 const hiddenMs = Date.now() - hiddenAt;
                 hiddenAt = null;
-                stageStartTime += hiddenMs;
-                if (bonusActive) bonusStartTime += hiddenMs; // ボーナス中のタイマーも同じ補正を受ける（漏れていた修正）
-                blocks.forEach(b => { if (b.dangerStart) b.dangerStart += hiddenMs; });
+                shiftClocks(hiddenMs);
                 if (bonusActive && !bonusSpawnInterval) bonusSpawnInterval = setInterval(spawnBonusBlock, 1000);
             }
         });
+        // 前の画面の文字を、フェードを待たずに消す（クリアの文字が次のステージやボーナスに残っていた）
+        let cpuResultTimer = null;
+        function clearMessages() {
+            clearTimeout(cpuResultTimer);
+            ['dock-message', 'cpu-vs-result'].forEach(id => {
+                const e = document.getElementById(id), tr = e.style.transition;
+                e.style.transition = 'none'; e.style.opacity = '0'; void e.offsetWidth; e.style.transition = tr;
+            });
+        }
+        // 時計を止めていた分だけ、時刻の起点をまとめて後ろへずらす（タブの非表示・一時停止で共通）
+        function shiftClocks(ms) {
+            stageStartTime += ms;
+            if (bonusActive) bonusStartTime += ms;
+            blocks.forEach(b => { if (b.dangerStart) b.dangerStart += ms; if (b.warpUntil) b.warpUntil += ms; });
+        }
+        let paused = false;
         function loadStageData(stageData, displayLabel) {
+            clearMessages();
+            currentStageData = stageData;
+            setStageView(customStageActive ? null : stageData);
             if (startTimeout) clearTimeout(startTimeout);
             document.getElementById('retry-button').style.display = 'none';
             document.getElementById('next-stage-button').style.display = 'none';
@@ -1372,6 +1472,7 @@
         // 死亡・RETRY のときに「今のステージ」を読み直す（自作ステージ中なら自作ステージを読み直す）
         function reloadCurrentStage() {
             if (customStageActive && customStageData) loadStageData(customStageData, 'CUSTOM');
+            else if (inSecretStage) loadSecretStage(); // 裏ステージの時間切れ → RETRY で本編のステージ9に戻さない
             else loadStage(currentStage);
         }
         function loadStage(stageIndex) {
@@ -1392,21 +1493,32 @@
             blocks.forEach(b => { b.body.velocity.set(0, 0, 0); b.body.angularVelocity.set(0, 0, 0); });
             later(() => { document.getElementById('retry-button').style.display = 'block'; }, 1200);
         }
-        function onDeath() {
+        function onDeath(block) {
             gameStarted = false;
+            const fullReset = DIFFICULTY_SETTINGS[currentDifficulty].deathReset === 'all';
+            if (!fullReset) { // 全消しの難易度はこのあと0点に戻るので引かない
+                totalScore = Math.max(0, totalScore - DEATH_PENALTY);
+                document.getElementById('score-value').textContent = totalScore;
+            }
+            // 墜落したブロックを砕く（どれが原因だったか一目で分かるように）
+            if (block) {
+                particles.push(...createParticles(block.mesh.position.clone(), block.mesh.material.color.getHex()));
+                block.mesh.visible = false; block.trail.length = 0;
+            }
             emitGameEvent('death', { label: currentStageLabel(), mode: gameMode, difficulty: currentDifficulty });
             playDeathSound();
             blocks.forEach(b => { b.body.velocity.set(0, 0, 0); b.body.angularVelocity.set(0, 0, 0); });
             const isFullReset = DIFFICULTY_SETTINGS[currentDifficulty].deathReset === 'all';
             const message = document.getElementById('dock-message');
-            message.textContent = isFullReset ? 'CRASHED! - ALL RESET' : 'CRASHED!';
-            message.style.color = '#ff2200';
+            message.textContent = isFullReset ? 'CRASHED! - ALL RESET' : `CRASHED! -${DEATH_PENALTY}`;
+            message.style.color = '#ff6644';
             message.style.textShadow = '0 0 20px #ff2200, 0 0 40px #ff2200';
             message.style.opacity = '1';
             later(() => {
                 if (isFullReset) {
                     // 超強い／マスター：全消し（最初から）
                     currentStage = 0;
+                    inSecretStage = false; // 裏ステージで墜落したときもステージ1から
                     totalScore = 0;
                     cpuScore = 0;
                     bonusesUsedThisRun = 0; // 新しい1周なのでボーナスの使用回数も戻す（戻し忘れると以降ボーナスが出なくなる）
@@ -1505,8 +1617,9 @@
             document.getElementById('next-stage-button').style.display = 'none';
             document.getElementById('retry-button').style.display = 'none';
             clearBonusBlocks();
+            setStageView(null); // ボーナスは上から降ってくるので、盤面を倒さず全体を見せる
             docked = false;
-            document.getElementById('dock-message').style.opacity = '0';
+            clearMessages();
             anchor.visible = false; // ボーナスにゴールはないのでアンカーは隠す
             // 金色テーマ。canvasが不透明(alpha:false, クリアカラー#000)で全面を覆うため、
             // body側の背景だけでは画面に出ない。Three.js の scene.background も合わせて切り替える
@@ -1524,7 +1637,9 @@
             bonusStartTime = Date.now();
             gameStarted = true;
             bonusActive = true;
-            bonusSpawnInterval = setInterval(spawnBonusBlock, 1000);
+            // タブが隠れている間に始まった場合：時計の補正の起点を取り直し、降らせ始めるのは表示に戻ってから
+            if (document.hidden) hiddenAt = Date.now();
+            else bonusSpawnInterval = setInterval(spawnBonusBlock, 1000);
             spawnBonusBlock();
         }
         function endBonusStage() {
@@ -1538,7 +1653,10 @@
             emitGameEvent('bonusEnd', { score: finalScore });
             document.getElementById('bonus-best-value').textContent = bonusBestScore;
             const message = document.getElementById('dock-message');
-            message.textContent = `BONUS RESULT: ${finalScore}`;
+            const bonusPoints = gameMode === 'timeattack' ? finalScore * BONUS_POINT_PER_BLOCK : 0;
+            totalScore += bonusPoints;
+            document.getElementById('score-value').textContent = totalScore;
+            message.textContent = bonusPoints ? `BONUS ${finalScore}個  +${bonusPoints}` : `BONUS RESULT: ${finalScore}`;
             message.style.color = '#ffcc00';
             message.style.textShadow = '0 0 20px #ffcc00, 0 0 40px #ff8800';
             message.style.opacity = '1';
@@ -1563,15 +1681,13 @@
                 if (cb) {
                     cb();
                 } else {
-                    document.getElementById('dock-message').textContent = 'ALL STAGES CLEAR!';
-                    document.getElementById('dock-message').style.color = '#00ffaa';
-                    document.getElementById('dock-message').style.textShadow = '0 0 20px #00ffaa, 0 0 40px #00ffaa';
-                    document.getElementById('dock-message').style.opacity = '1';
+                    emitGameEvent('runComplete', { mode: gameMode, difficulty: currentDifficulty }); // 結果画面を出す（追加機能側）
                 }
             }, 2500);
         }
         function showEnding() {
             // 裏ステージクリア後の特別演出：画面を黒にフェードアウトしてから、静かにメッセージだけが残る（静かな雰囲気を意図して、他のクリア演出とはあえてテンポを変えている）
+            document.body.classList.add('ending'); // RESET はエンディングでだけ使う
             gameStarted = false;
             inSecretStage = false;
             emitGameEvent('secretClear', { difficulty: currentDifficulty });
@@ -1621,13 +1737,13 @@
             anchor.material.color.setHex(0x00ffff);
             anchor.material.opacity = 1;
             const clearTime = (Date.now() - stageStartTime) / 1000;
-            const timeBonus = Math.max(0, 60 - clearTime);
-            const stageScore = Math.floor(1000 + timeBonus * 10);
+            const par = stagePar(currentStageData);
+            const stageScore = calcStageScore(clearTime, par);
             totalScore += stageScore;
             document.getElementById('score-value').textContent = totalScore;
             // 追加：タイムアタック中なら、CPUとのクリアタイムを比べて勝敗を一瞬表示する（「競っている感」を補強）
             if (gameMode === 'timeattack' && currentDifficulty) {
-                const cpuTime = DIFFICULTY_SETTINGS[currentDifficulty].cpuClearTime;
+                const cpuTime = cpuTimeFor(currentStageData, currentDifficulty);
                 const resultEl = document.getElementById('cpu-vs-result');
                 if (clearTime < cpuTime) {
                     resultEl.textContent = `YOU WIN! (CPUより${(cpuTime - clearTime).toFixed(1)}秒早い)`;
@@ -1637,7 +1753,7 @@
                     resultEl.style.color = '#ff0044';
                 }
                 resultEl.style.opacity = '1';
-                setTimeout(() => { resultEl.style.opacity = '0'; }, 3000);
+                cpuResultTimer = setTimeout(() => { resultEl.style.opacity = '0'; }, 6000);
             }
             emitGameEvent('stageClear', { clearTime, stageScore, label: currentStageLabel(), mode: gameMode, difficulty: currentDifficulty });
             if (customStageActive) {
@@ -1731,6 +1847,10 @@
             customStageActive = false;
             customStageData = null;
             inputLocked = false;
+            paused = false;
+            lastFitDistance = null; // 拡大縮小も初期値に戻す
+            setStageView(null);
+            clearMessages();
             emitGameEvent('title', {});
             currentStage = 0;
             totalScore = 0;
@@ -1827,9 +1947,12 @@
                 blocks.forEach(b => { cx += b.body.position.x; cy += b.body.position.y; cz += b.body.position.z; });
                 cx /= blocks.length; cy /= blocks.length; cz /= blocks.length;
                 const dist = Math.sqrt(cx * cx + cy * cy + cz * cz);
-                if (dist < 5) {
+                if (dist < DOCK_RADIUS && dragging) {
                     statusEl.style.color = '#ffff00';
-                    statusEl.textContent = `もうすぐ！ゆっくり止めて（距離 ${dist.toFixed(1)}）`;
+                    statusEl.textContent = '中央に入った！手を離せばドッキング';
+                } else if (dist < 5) {
+                    statusEl.style.color = '#ffff00';
+                    statusEl.textContent = `もうすぐ！中央で手を離して（距離 ${dist.toFixed(1)}）`;
                 } else {
                     statusEl.style.color = '#00ffaa';
                     statusEl.textContent = `全部つながった！中央へ運ぼう（距離 ${dist.toFixed(1)}）`;
@@ -1839,6 +1962,7 @@
         function animate(now) {
             requestAnimationFrame(animate);
             const frameDt = consumeFrameTime(now);
+            if (paused) { renderer.render(scene, camera); return; }
             if (controls) controls.update();
             stepPhysics(frameDt);
             checkCollisions();
@@ -1926,11 +2050,11 @@
                 if (!docked && remaining <= 0) { docked = true; onTimeUp(); }
                 // CPUゴースト：目標クリアタイムから進捗とスコアを逆算して表示するだけ（実プレイはしない）
                 if (currentDifficulty) {
-                    const cpuTime = DIFFICULTY_SETTINGS[currentDifficulty].cpuClearTime;
+                    const cpuTime = cpuTimeFor(currentStageData, currentDifficulty);
                     const cpuProgress = Math.min(1, elapsed / cpuTime);
                     if (cpuProgress >= 1 && !cpuStageCleared) {
                         cpuStageCleared = true;
-                        cpuScore += Math.floor(1000 + Math.max(0, STAGE_TIME_LIMIT - cpuTime) * 10);
+                        cpuScore += calcStageScore(cpuTime, stagePar(currentStageData));
                         // 追加：CPUがクリアした瞬間、一言フラッシュして「競っている感」を出す
                         const clearFlash = document.getElementById('cpu-clear-flash');
                         clearFlash.style.opacity = '1';
@@ -1938,6 +2062,7 @@
                     }
                     const bar = document.getElementById('cpu-progress-bar');
                     bar.style.height = (cpuProgress * 100) + '%';
+                    bar.style.setProperty('--p', (cpuProgress * 100) + '%'); // スマホでは横向きのバーにするため、CSS から幅として使う
                     // 追加：クリアに近づくほどバーの色を危険色（赤）に寄せて緊張感を出す（進捗75％から徐々に変化）
                     if (cpuStageCleared) {
                         bar.style.background = '#ff0044';
@@ -2057,7 +2182,7 @@
             { id: 'challenge_all', name: 'ギミック使い', desc: 'チャレンジステージをすべてクリアする' }
         ];
         function emptySave() {
-            return { version: SAVE_VERSION, bestTimes: {}, bestScores: {}, cleared: {}, secretUnlocked: false, secretCleared: false, bonusBest: 0, achievements: {} };
+            return { version: SAVE_VERSION, bestTimes: {}, bestScores: {}, bestScores2: {}, cleared: {}, secretUnlocked: false, secretCleared: false, bonusBest: 0, achievements: {} };
         }
         // 壊れた・古い・改ざんされたデータでも落ちないよう、型が合う項目だけを拾って作り直す
         function sanitizeSave(raw) {
@@ -2066,6 +2191,8 @@
             const num = v => (typeof v === 'number' && isFinite(v) && v >= 0) ? v : null;
             if (raw.bestTimes && typeof raw.bestTimes === 'object') Object.entries(raw.bestTimes).forEach(([k, v]) => { if (/^[a-z]+:(\d|SECRET)$/.test(k) && num(v) !== null) s.bestTimes[k] = v; });
             if (raw.bestScores && typeof raw.bestScores === 'object') DIFF_KEYS.forEach(d => { if (num(raw.bestScores[d]) !== null) s.bestScores[d] = raw.bestScores[d]; });
+            // スコアの付け方を変えたので、新しい最高点は別の欄に持つ（古い点は消さずに残すだけで、表示や比較には使わない）
+            if (raw.bestScores2 && typeof raw.bestScores2 === 'object') DIFF_KEYS.forEach(d => { if (num(raw.bestScores2[d]) !== null) s.bestScores2[d] = raw.bestScores2[d]; });
             if (raw.cleared && typeof raw.cleared === 'object') Object.keys(raw.cleared).forEach(k => { if (/^(\d|SECRET)$/.test(k)) s.cleared[k] = true; });
             s.secretUnlocked = raw.secretUnlocked === true;
             s.secretCleared = raw.secretCleared === true;
@@ -2105,7 +2232,8 @@
         onGameEvent((type, d) => {
             if (demo.active) return; // AUTO DEMO（CPUのプレイ）は自分の記録・実績に入れない
             if (type === 'runStart') { runDeaths = 0; runScore = 0; }
-            if (type === 'death') runDeaths++;
+            // 全消しの難易度はステージ1からの新しい1周になるので、墜落回数も0に戻す（残すと、次の周を無墜落でクリアしてもノーミスにならない）
+            if (type === 'death') runDeaths = DIFFICULTY_SETTINGS[d.difficulty] && DIFFICULTY_SETTINGS[d.difficulty].deathReset === 'all' ? 0 : runDeaths + 1;
             if (type === 'stageClear') {
                 if (d.label === 'CUSTOM') { if (!challenge.active) unlock('custom_clear'); return; } // チャレンジの記録は features_7 側で持つ
                 unlock('first_clear');
@@ -2117,7 +2245,7 @@
                         save.bestTimes[key] = Math.round(d.clearTime * 100) / 100;
                         if (prev !== undefined) toast(`自己ベスト更新 ${d.clearTime.toFixed(2)}秒`);
                     }
-                    if (totalScore > (save.bestScores[d.difficulty] || 0)) save.bestScores[d.difficulty] = totalScore;
+                    if (totalScore > (save.bestScores2[d.difficulty] || 0)) save.bestScores2[d.difficulty] = totalScore;
                     if (d.label === '9') {
                         unlock('all_clear');
                         if (runDeaths === 0) unlock('no_miss');
@@ -2386,15 +2514,7 @@
         function hideAllMenus() {
             ['title-screen', 'mode-screen', 'difficulty-screen', 'controls-screen'].forEach(id => { document.getElementById(id).style.display = 'none'; });
         }
-        function openEditor(stage) {
-            hideAllMenus();
-            clearBoard();
-            gameStarted = false;
-            docked = false;
-            inputLocked = true;
-            editor.active = true;
-            editor.stage = stage ? JSON.parse(JSON.stringify(stage)) : (editor.stage || newEditorStage());
-            editor.selected = null;
+        function setEditorView() {
             // 真上から見た固定視点にする（置いた位置とゲーム中の位置を一致させるため）。
             // PC: 左のパネル（幅300px）に盤面の左端が隠れないよう、視点を左へずらして盤面を右に寄せる。
             // スマホ: パネルは画面の下半分に出すので、視点を下へずらして盤面を画面の上半分に収める
@@ -2406,6 +2526,19 @@
             }
             camera.position.set(cx, cy, cz); camera.lookAt(cx, cy, 0);
             if (controls) { controls.target.set(cx, cy, 0); controls.enabled = false; controls.update(); }
+        }
+        // 本体の resize 処理はカメラを盤面の中央へ戻すので、エディター中はそのあとで置き直す（ずらした注視点だけ残ると視点が斜めになる）
+        window.addEventListener('resize', () => { if (editor.active) setEditorView(); });
+        function openEditor(stage) {
+            hideAllMenus();
+            clearBoard();
+            gameStarted = false;
+            docked = false;
+            inputLocked = true;
+            editor.active = true;
+            editor.stage = stage ? JSON.parse(JSON.stringify(stage)) : (editor.stage || newEditorStage());
+            editor.selected = null;
+            setEditorView();
             anchor.visible = true;
             buildEditorPanel();
             refreshEditor();
@@ -2608,7 +2741,7 @@
             p.appendChild(el('div', { class: 'cg-row' }, [el('label', { text: '難易度' }), diffSel]));
             const playable = !!norm.stage;
             p.appendChild(el('div', {}, [
-                el('button', { class: 'cg-btn', text: 'チュートリアルで試す', onclick: () => startCustomTest('idle') }),
+                el('button', { class: 'cg-btn', text: 'フリープレイで試す', onclick: () => startCustomTest('idle') }),
                 el('button', { class: 'cg-btn', text: 'タイムアタックで試す', onclick: () => startCustomTest('timeattack') })
             ]));
             if (!playable) Array.from(p.querySelectorAll('button')).slice(-2).forEach(b => { b.disabled = true; });
@@ -2845,7 +2978,7 @@
             seek.addEventListener('input', () => { replayPlayer.t = parseFloat(seek.value); });
             const pauseBtn = el('button', { class: 'cg-btn', text: '一時停止', onclick: () => { replayPlayer.paused = !replayPlayer.paused; pauseBtn.textContent = replayPlayer.paused ? '再生' : '一時停止'; } });
             const speedBtns = [0.5, 1, 2, 4].map(s => el('button', { class: 'cg-btn' + (s === 1 ? ' on' : ''), text: `x${s}`, onclick: (e) => { replayPlayer.speed = s; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }));
-            const title = `${r.label === 'CUSTOM' ? (r.stage.name || 'CUSTOM') : 'STAGE ' + r.label} / ${r.mode === 'timeattack' ? DIFFICULTY_SETTINGS[r.difficulty].label : 'チュートリアル'} / ${r.clearTime.toFixed(2)}s`;
+            const title = `${r.label === 'CUSTOM' ? (r.stage.name || 'CUSTOM') : 'STAGE ' + r.label} / ${r.mode === 'timeattack' ? DIFFICULTY_SETTINGS[r.difficulty].label : 'フリープレイ'} / ${r.clearTime.toFixed(2)}s`;
             ui.appendChild(el('span', { text: 'REPLAY  ' + title, style: 'color: #00ffaa; font-size: 12px; margin-right: 8px;' }));
             [pauseBtn, ...speedBtns, seek, timeLabel, el('button', { class: 'cg-btn warn', text: '終了', onclick: () => stopReplay() })].forEach(x => ui.appendChild(x));
             document.body.appendChild(ui);
@@ -2918,9 +3051,9 @@
             const bt = el('table', { class: 'cg-table' });
             bt.appendChild(el('tr', {}, [el('th', { text: 'STAGE' })].concat(DIFF_KEYS.map(k => el('th', { text: DIFFICULTY_SETTINGS[k].label })))));
             stages.map((_, i) => String(i + 1)).concat(save.secretUnlocked || save.secretCleared ? ['SECRET'] : []).forEach(label => {
-                bt.appendChild(el('tr', {}, [el('td', { text: label })].concat(DIFF_KEYS.map(k => { const v = save.bestTimes[`${k}:${label}`]; return el('td', { text: v === undefined ? '-' : v.toFixed(2), style: v === undefined ? 'color:#445' : '' }); }))));
+                bt.appendChild(el('tr', {}, [el('td', { text: label })].concat(DIFF_KEYS.map(k => { const v = save.bestTimes[`${k}:${label}`]; const m = v === undefined ? null : medalFor(v, stagePar(stageDataForLabel(label))); return el('td', { text: v === undefined ? '-' : (m ? '● ' : '') + v.toFixed(2), style: v === undefined ? 'color:#445' : m ? 'color:' + m.color : '' }); }))));
             });
-            bt.appendChild(el('tr', {}, [el('td', { text: '最高スコア' })].concat(DIFF_KEYS.map(k => el('td', { text: save.bestScores[k] ? String(save.bestScores[k]) : '-' })))));
+            bt.appendChild(el('tr', {}, [el('td', { text: '最高スコア' })].concat(DIFF_KEYS.map(k => el('td', { text: save.bestScores2[k] ? String(save.bestScores2[k]) : '-' })))));
             p.appendChild(bt);
             p.appendChild(el('div', { class: 'cg-hint', text: `ボーナスステージ最高連結: ${save.bonusBest || 0}　／　裏ステージ: ${save.secretCleared ? 'クリア済み' : save.secretUnlocked ? '解放済み' : '未解放'}` }));
             // リプレイ
@@ -2933,7 +3066,7 @@
             if (!rows.length) p.appendChild(el('div', { class: 'cg-hint', text: 'まだ記録がない。ステージをクリアすると自動で残る。' }));
             rows.forEach(([kind, r, key]) => {
                 const name = r.label === 'CUSTOM' ? (r.stage.name || 'CUSTOM') : 'STAGE ' + r.label;
-                const diff = r.mode === 'timeattack' && DIFFICULTY_SETTINGS[r.difficulty] ? DIFFICULTY_SETTINGS[r.difficulty].label : 'チュートリアル';
+                const diff = r.mode === 'timeattack' && DIFFICULTY_SETTINGS[r.difficulty] ? DIFFICULTY_SETTINGS[r.difficulty].label : 'フリープレイ';
                 rt.appendChild(el('tr', {}, [
                     el('td', { text: kind }), el('td', { text: name }), el('td', { text: diff }), el('td', { text: r.clearTime.toFixed(2) + 's' }),
                     el('td', {}, [el('button', { class: 'cg-btn', text: '再生', onclick: () => playReplay(r) }),
@@ -3660,7 +3793,7 @@
                 el('div', { class: 'cg-hint', text: `ブロック ${stage.blocks.length} 個・障害物 ${obs} 個` }),
                 el('div', { style: 'margin-top: 12px;' }, [
                     el('button', { class: 'cg-btn', text: 'タイムアタックで遊ぶ（普通）', onclick: () => playShared(stage, 'timeattack') }),
-                    el('button', { class: 'cg-btn', text: 'チュートリアルで遊ぶ', onclick: () => playShared(stage, 'idle') })
+                    el('button', { class: 'cg-btn', text: 'フリープレイで遊ぶ', onclick: () => playShared(stage, 'idle') })
                 ]),
                 el('div', {}, [
                     el('button', { class: 'cg-btn', text: 'エディターで開く', onclick: () => { closeSharedPanel(true); if (editor.active) closeEditor(); returnToTitle(); openEditor(JSON.parse(JSON.stringify(stage))); } }),
@@ -3673,6 +3806,240 @@
         // ページを開いたまま別の共有リンクを貼った場合も拾う
         window.addEventListener('hashchange', openSharedFromHash);
 
+
+        // =====================================================================
+        // 手触り・分かりやすさ・続けたくなる仕組み（2026-12 のプレイテストで見つけた改善）
+        // =====================================================================
+
+        // --- つないだ塊を流さない ---
+        // 1個のブロックは少し滑る程度に、2個以上の塊はすぐ止まるように空気抵抗を付け、速さにも上限を付ける。
+        // 磁石と錠前の塊は磁力で運ぶのが遊びなので、上限の対象にしない
+        const FREE_DAMPING = 0.3, GROUP_DAMPING = 0.8, GROUP_SPEED_CAP = 1.5;
+        // 奥行き（z）のずれも毎回戻す。ぶつかった拍子に奥へずれると、見た目は隣なのに距離が足りず、いくら近づけてもつながらなかった
+        physicsHooks.push(() => {
+            if (!gameStarted || docked) return;
+            blocks.forEach(b => { if (b.body.mass > 0) { b.body.velocity.z = 0; b.body.position.z *= 0.8; } });
+        });
+        physicsHooks.push(() => {
+            if (!gameStarted || docked || bonusActive) return;
+            const fields = obstacles.filter(o => o.data.type === 'gravfield');
+            const seen = new Set();
+            blocks.forEach(b => {
+                if (seen.has(b)) return;
+                const group = getConnectedGroup(b);
+                group.forEach(x => seen.add(x));
+                if (group.some(x => x.nograb)) return;
+                // 重力フィールドの中では流されるのが遊びなので、塊を止める力も速さの上限も掛けない
+                if (fields.some(f => group.some(x => Math.hypot(x.body.position.x - f.mesh.position.x, x.body.position.y - f.mesh.position.y) <= f.data.range))) {
+                    group.forEach(x => { x.body.linearDamping = FREE_DAMPING; x.body.angularDamping = GROUP_DAMPING; });
+                    return;
+                }
+                const d = group.length > 1 ? GROUP_DAMPING : FREE_DAMPING;
+                const cap = group.length > 1 && !group.some(x => x.magnet);
+                group.forEach(x => {
+                    x.body.linearDamping = d; x.body.angularDamping = d;
+                    const v = x.body.velocity, sp = Math.hypot(v.x, v.y, v.z);
+                    if (cap && sp > GROUP_SPEED_CAP) v.scale(GROUP_SPEED_CAP / sp, v);
+                });
+            });
+        });
+
+        // --- 短い合図の音 ---
+        function beep(freq, sec, vol) {
+            if (muted || !audioContext) return;
+            const o = audioContext.createOscillator(), g = audioContext.createGain(), t = audioContext.currentTime;
+            o.type = 'square'; o.frequency.value = freq;
+            g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + sec);
+            o.connect(g); g.connect(audioContext.destination); o.start(t); o.stop(t + sec);
+        }
+
+        // --- 危ないブロックを点滅させ、墜落までの残りを輪で見せる ---
+        const RING_SEGMENTS = 48;
+        const dangerRings = new Map();
+        function removeRing(b) { const m = dangerRings.get(b); if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); dangerRings.delete(b); } }
+        boardCleanupHooks.push(() => [...dangerRings.keys()].forEach(removeRing));
+        let nextDangerBeep = 0;
+        frameHooks.push(() => {
+            let worst = 1;
+            blocks.forEach(b => {
+                const active = gameStarted && !docked && b.dangerStart && currentDifficulty;
+                if (!active) {
+                    if (dangerRings.has(b)) { removeRing(b); b.mesh.material.emissiveIntensity = b.calmEmissive; }
+                    return;
+                }
+                const left = Math.max(0, 1 - (Date.now() - b.dangerStart) / 1000 / DIFFICULTY_SETTINGS[currentDifficulty].graceSec);
+                worst = Math.min(worst, left);
+                let ring = dangerRings.get(b);
+                if (!ring) {
+                    b.calmEmissive = b.mesh.material.emissiveIntensity;
+                    ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.28, RING_SEGMENTS), new THREE.MeshBasicMaterial({ color: 0xffee55, side: THREE.DoubleSide, depthTest: false, transparent: true }));
+                    ring.renderOrder = 10;
+                    scene.add(ring); dangerRings.set(b, ring);
+                }
+                ring.position.set(b.mesh.position.x, b.mesh.position.y, 0.8);
+                ring.geometry.setDrawRange(0, Math.ceil(RING_SEGMENTS * left) * 6);
+                ring.material.color.setHex(left > 0.5 ? 0xffee55 : 0xff5533);
+                b.mesh.material.emissiveIntensity = Math.floor(Date.now() / 80) % 2 ? 1.6 : 0.1;
+            });
+            if (worst < 1 && Date.now() >= nextDangerBeep) { nextDangerBeep = Date.now() + (worst > 0.5 ? 200 : 110); beep(worst > 0.5 ? 700 : 950, 0.07, 0.08); }
+        });
+
+        // --- 残り時間が少ないことを色と音で知らせる ---
+        let lastTickSec = null;
+        frameHooks.push(() => {
+            const e = document.getElementById('timer-display');
+            const left = STAGE_TIME_LIMIT - (Date.now() - stageStartTime) / 1000;
+            const low = gameStarted && !docked && !bonusActive && gameMode === 'timeattack' && left <= 10;
+            e.style.color = low ? '#ff5533' : '#00ffaa';
+            e.style.textShadow = low ? '0 0 12px #ff2200' : '';
+            const sec = low ? Math.ceil(left) : null;
+            if (sec !== null && sec !== lastTickSec && sec <= 5 && sec > 0) beep(520, 0.09, 0.07);
+            lastTickSec = sec;
+        });
+
+        // --- 一時停止（ボタン・Esc・P） ---
+        const pauseBtnMain = el('button', { class: 'cg-hud-btn', id: 'pause-button', text: 'PAUSE', style: 'right: 20px; width: 122px; padding: 12px 0;' });
+        document.body.appendChild(pauseBtnMain);
+        let pausePanel = null, pausedAt = 0, lockBeforePause = false;
+        const canPause = () => gameStarted && !docked && !editor.active && !replayPlayer.active;
+        function pauseGame() {
+            if (paused || !canPause()) return;
+            if (dragging) { mouseHistory = []; onMouseUp({}); }
+            rotating = null;
+            paused = true; pausedAt = Date.now(); lockBeforePause = inputLocked; inputLocked = true;
+            if (bonusActive) { clearInterval(bonusSpawnInterval); bonusSpawnInterval = null; stopBonusMusic(); }
+            const retry = !bonusActive && !demo.active && !(currentDifficulty && DIFFICULTY_SETTINGS[currentDifficulty].deathReset === 'all');
+            pausePanel = el('div', { id: 'pause-panel', style: 'position: fixed; inset: 0; z-index: 230; background: rgba(0,0,0,0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-family: monospace;' }, [
+                el('div', { text: 'PAUSE', style: 'color: #00ffaa; font-size: 34px; letter-spacing: 6px; margin-bottom: 14px;' }),
+                el('button', { class: 'sub-menu-button', text: 'つづける', onclick: resumeGame }),
+                retry ? el('button', { class: 'sub-menu-button', text: 'このステージをやり直す', onclick: () => { resumeGame(); reloadCurrentStage(); } }) : null,
+                el('button', { class: 'sub-menu-button', text: 'タイトルへ戻る', onclick: () => returnToTitle() })
+            ]);
+            document.body.appendChild(pausePanel);
+        }
+        function closePausePanel() { if (pausePanel) { pausePanel.remove(); pausePanel = null; } }
+        function resumeGame() {
+            if (!paused) return;
+            shiftClocks(Date.now() - pausedAt);
+            paused = false; inputLocked = lockBeforePause;
+            if (bonusActive) { bonusSpawnInterval = setInterval(spawnBonusBlock, 1000); startBonusMusic(); }
+            closePausePanel();
+        }
+        pauseBtnMain.addEventListener('click', pauseGame);
+        window.addEventListener('keydown', e => {
+            if (e.repeat || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+            if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') paused ? resumeGame() : pauseGame();
+        });
+        frameHooks.push(() => { pauseBtnMain.style.display = canPause() ? 'block' : 'none'; });
+
+        // --- プレイ中の TITLE は2回押しで確定（隣の SOUND と間違えて押すと途中経過が消えるため） ---
+        let titleArmed = null;
+        function disarmTitle() { clearTimeout(titleArmed); titleArmed = null; document.getElementById('title-button').textContent = 'TITLE'; }
+        document.addEventListener('click', e => {
+            if (e.target.id !== 'title-button' || !gameStarted || docked || demo.active) return;
+            if (titleArmed) { disarmTitle(); return; }
+            e.stopPropagation(); e.preventDefault();
+            e.target.textContent = '本当に?';
+            titleArmed = setTimeout(disarmTitle, 2500);
+        }, true);
+
+        // --- 最初のステージで操作を順番に案内する（1回クリアしたら次からは出ない） ---
+        const GUIDE_KEY = 'cometGravity.guideDone';
+        const GUIDE_TEXT = ['① ブロックをつかんで動かしてみよう', '② ほかのブロックに近づけると、くっつく', '③ 残りのブロックも、ぜんぶつなげよう', '④ 塊を中央の光まで運んで、手を離す'];
+        const guideBox = el('div', { id: 'guide-box', style: 'position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); z-index: 60; display: none; pointer-events: none; width: max-content; font-family: monospace; font-size: 15px; color: #ffee88; background: rgba(0,0,0,0.7); border: 1px solid #aa9933; padding: 12px 20px; max-width: 92vw; box-sizing: border-box; text-align: center;' });
+        document.body.appendChild(guideBox);
+        let guideStep = 0, guideDone = !!storageGet(GUIDE_KEY);
+        onGameEvent((type, d) => {
+            if (type === 'stageLoaded') guideStep = 0;
+            if (type === 'stageClear' && d.label === '1' && !demo.active && !guideDone) { guideDone = true; storageSet(GUIDE_KEY, '1'); }
+        });
+        frameHooks.push(() => {
+            const on = !guideDone && gameStarted && !docked && !bonusActive && !demo.active && !editor.active && currentStageLabel() === '1';
+            guideBox.style.display = on ? 'block' : 'none';
+            if (!on) return;
+            const n = getLargestClusterSize();
+            if (n === blocks.length) guideStep = 3;
+            else if (n >= 2) guideStep = 2;
+            else if (dragging) guideStep = 1;
+            guideBox.textContent = GUIDE_TEXT[guideStep];
+        });
+
+        // --- メニュー：はじめての人には2つだけ見せ、残りはたたんでおく（隠すのではなく、いつでも開ける） ---
+        const moreModes = el('div', { id: 'more-modes' });
+        const moreBtn = el('button', { class: 'sub-menu-button', id: 'more-modes-button', onclick: () => showMoreModes(moreModes.style.display === 'none') });
+        (function () {
+            const screen = document.getElementById('mode-screen');
+            const items = ['editor', 'records', 'challenge', 'demo'].map(k => document.getElementById(`mode-${k}-button`).parentElement);
+            items.unshift(items.splice(2, 1)[0]); // チャレンジを先頭に（本編の次に遊ぶものなので）
+            screen.appendChild(el('div', { class: 'menu-item' }, [moreBtn]));
+            items.forEach(i => moreModes.appendChild(i));
+            screen.appendChild(moreModes);
+        })();
+        function showMoreModes(open) {
+            moreModes.style.display = open ? 'block' : 'none';
+            moreBtn.textContent = open ? 'ほかのモードを閉じる ▲' : 'ほかのモードを見る ▼';
+        }
+        const refreshMenu = () => showMoreModes(Object.keys(save.cleared).length > 0);
+        refreshMenu();
+        onGameEvent(type => { if (type === 'title') { refreshMenu(); closePausePanel(); closeRunResult(); disarmTitle(); } });
+
+        // --- メダルと結果画面 ---
+        let runLog = [], runPrevBest = null;
+        onGameEvent((type, d) => {
+            if (type === 'runStart') runLog = [];
+            if (type === 'death' && d.difficulty && DIFFICULTY_SETTINGS[d.difficulty].deathReset === 'all') runLog = [];
+            if (type === 'stageLoaded') runPrevBest = save.bestTimes[`${currentDifficulty}:${currentStageLabel()}`];
+            if (type === 'stageClear' && d.label !== 'CUSTOM' && d.mode === 'timeattack') {
+                const par = stagePar(currentStageData), m = medalFor(d.clearTime, par);
+                runLog.push({ label: d.label, time: d.clearTime, prev: runPrevBest, medal: m, win: d.clearTime < cpuTimeFor(currentStageData, d.difficulty) });
+                // CPU との勝敗の上に、タイムとメダル、次のメダルまでの差を出す
+                const next = MEDALS[m ? MEDALS.indexOf(m) - 1 : MEDALS.length - 1];
+                const box = document.getElementById('cpu-vs-result');
+                box.insertBefore(el('div', { text: `${d.clearTime.toFixed(2)}秒  ${m ? m.label : ''}${next ? `（${next.label} まであと ${Math.max(0.01, d.clearTime - par * next.k).toFixed(2)}秒）` : ''}`, style: `color: ${m ? m.color : '#cfe6dd'};` }), box.firstChild);
+            }
+            if (type === 'runComplete' && !demo.active) showRunResult(d);
+        });
+        let runResult = null;
+        function closeRunResult() { if (runResult) { runResult.remove(); runResult = null; } }
+        function startRun(mode, difficulty) {
+            returnToTitle(); hideAllMenus();
+            gameMode = mode; currentDifficulty = difficulty;
+            startGame();
+        }
+        function showRunResult(d) {
+            closeRunResult();
+            const ta = d.mode === 'timeattack';
+            const p = el('div', { class: 'cg-panel', id: 'run-result', style: 'inset: 0; overflow-y: auto; padding: 28px 16px; display: flex; flex-direction: column; align-items: center; background: rgba(4,10,16,0.96);' });
+            p.appendChild(el('h3', { text: 'ALL STAGES CLEAR!', style: 'font-size: 26px;' }));
+            const btns = [];
+            if (ta) {
+                if (totalScore > (save.bestScores2[d.difficulty] || 0)) { save.bestScores2[d.difficulty] = totalScore; persistSave(); }
+                const golds = runLog.filter(x => x.medal && x.medal.id === 'gold').length;
+                p.appendChild(el('div', { text: `難易度 ${DIFFICULTY_SETTINGS[d.difficulty].label}　スコア ${totalScore}`, style: 'font-size: 17px; color: #ffcc66; margin-bottom: 6px;' }));
+                p.appendChild(el('div', { class: 'cg-hint', text: `合計 ${runLog.reduce((t, x) => t + x.time, 0).toFixed(2)}秒 ／ 墜落 ${runDeaths}回 ／ CPUに ${runLog.filter(x => x.win).length}勝 ／ GOLD ${golds}個` }));
+                const t = el('table', { class: 'cg-table' }, [el('tr', {}, ['STAGE', 'タイム', '自己ベスト差', 'メダル', 'GOLDの条件'].map(x => el('th', { text: x })))]);
+                runLog.forEach(x => {
+                    const diff = x.prev === undefined ? null : x.time - x.prev;
+                    t.appendChild(el('tr', {}, [el('td', { text: x.label }), el('td', { text: x.time.toFixed(2) }),
+                        el('td', { text: diff === null ? '初記録' : (diff < 0 ? '' : '+') + diff.toFixed(2), style: diff !== null && diff < 0 ? 'color: #00ffaa;' : '' }),
+                        el('td', { text: x.medal ? x.medal.label : '-', style: x.medal ? `color: ${x.medal.color};` : '' }),
+                        el('td', { text: (stagePar(stageDataForLabel(x.label)) * MEDALS[0].k).toFixed(1) + '秒' })]));
+                });
+                p.appendChild(t);
+                const next = DIFF_KEYS[DIFF_KEYS.indexOf(d.difficulty) + 1];
+                p.appendChild(el('div', { class: 'cg-hint', style: 'max-width: 460px; text-align: center; font-size: 13px; color: #ffdd88; margin-bottom: 12px;', text: next
+                    ? `次の目標：${golds < stages.length ? 'GOLD を全部そろえる、または' : ''}「${DIFFICULTY_SETTINGS[next].label}」に挑戦。マスターを1度も墜落せずにクリアすると、その先に何かがある……` : '' }));
+                if (next) btns.push([`「${DIFFICULTY_SETTINGS[next].label}」に挑戦`, () => startRun('timeattack', next)]);
+                btns.push(['同じ難易度でもう一周', () => startRun('timeattack', d.difficulty)]);
+            } else {
+                p.appendChild(el('div', { class: 'cg-hint', style: 'font-size: 14px; margin: 10px 0 18px;', text: '操作はもう大丈夫。次はタイムアタックで、CPUとメダルに挑戦しよう。' }));
+                btns.push(['タイムアタック（弱い）へ', () => startRun('timeattack', 'easy')]);
+            }
+            btns.push(['チャレンジステージへ', () => { returnToTitle(); openChallengeList(); }], ['記録を見る', () => { returnToTitle(); openRecords(); }], ['タイトルへ戻る', () => returnToTitle()]);
+            p.appendChild(el('div', { style: 'display: flex; flex-direction: column; gap: 10px; align-items: center;' }, btns.map(([text, onclick]) => el('button', { class: 'sub-menu-button', text, onclick }))));
+            document.body.appendChild(p);
+            runResult = p;
+        }
     </script>
     <!-- FEATURES V2 END -->
 </body>
